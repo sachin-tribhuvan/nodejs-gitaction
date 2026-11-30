@@ -1,0 +1,17 @@
+
+{
+  "name": "nodejs-docker-project",
+  "version": "1.0.0",
+  "description": "NodeJS Docker CI/CD Project",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
