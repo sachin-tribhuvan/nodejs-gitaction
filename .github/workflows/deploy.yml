@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - main
-
   workflow_dispatch:
 
 permissions:
@@ -21,7 +20,6 @@ jobs:
       image_tag: ${{ steps.version.outputs.image_tag }}
 
     steps:
-
       - name: Checkout Code
         uses: actions/checkout@v4
 
@@ -61,14 +59,22 @@ jobs:
 
       - name: Validate EC2 SSH Key
         env:
-          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
         run: |
           set -e
-          test -n "$EC2_SSH_KEY"
-          printf '%s' "$EC2_SSH_KEY" > /tmp/ec2_key
+
+          if [ -z "$SSH_KEY" ]; then
+            echo "ERROR: EC2_SSH_KEY is empty"
+            exit 1
+          fi
+
+          printf '%s' "$SSH_KEY" > /tmp/ec2_key
           chmod 600 /tmp/ec2_key
+
           ssh-keygen -y -f /tmp/ec2_key > /dev/null
+
           echo "EC2 SSH private key is valid"
+
           rm -f /tmp/ec2_key
 
       - name: Test SSH Connection
@@ -78,6 +84,17 @@ jobs:
           EC2_USER: ${{ secrets.EC2_USERNAME }}
         run: |
           set -e
+
+          if [ -z "$EC2_HOST" ]; then
+            echo "ERROR: EC2_HOST secret is empty"
+            exit 1
+          fi
+
+          if [ -z "$EC2_USER" ]; then
+            echo "ERROR: EC2_USERNAME secret is empty"
+            exit 1
+          fi
+
           mkdir -p ~/.ssh
           printf '%s' "$SSH_KEY" > ~/.ssh/ec2_key
           chmod 600 ~/.ssh/ec2_key
@@ -86,6 +103,7 @@ jobs:
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=no \
             -o BatchMode=yes \
+            -o ConnectTimeout=15 \
             "$EC2_USER@$EC2_HOST" "whoami"
 
           rm -f ~/.ssh/ec2_key
