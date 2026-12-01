@@ -1,55 +1,102 @@
-
-name: NodeJS DockerHub EC2 CI-CD
+name: Enterprise Node.js Docker EC2 CI/CD
 
 on:
   push:
     branches:
       - main
 
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
-  build-push-deploy:
+
+  build-and-push:
+
+    name: Testing, Build and Push
+
     runs-on: ubuntu-latest
 
+    outputs:
+      image_tag: ${{ steps.version.outputs.image_tag }}
+
     steps:
-      # Step 1: Checkout code
+
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # Step 2: Login to DockerHub
-      - name: DockerHub Login
+      - name: Get Application Version
+        id: version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "image_tag=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # Step 3: Build Docker Image
-      - name: Build Docker Image
-        run: |
-          docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/nodejs-docker-project:latest .
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-      # Step 4: Push Image to DockerHub
-      - name: Push Image to DockerHub
-        run: |
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/nodejs-docker-project:latest
+      - name: Build and Push Docker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          no-cache: true
 
-      # Step 5: Deploy to EC2
-      - name: Deploy to EC2
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/node1:${{ steps.version.outputs.image_tag }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/node1:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/node1:latest
+
+
+  deploy:
+
+    name: Deploy on AWS EC2
+
+    needs: build-and-push
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Deploy Docker Container
         uses: appleboy/ssh-action@v1.2.0
+
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          IMAGE_TAG: ${{ github.sha }}
+
         with:
           host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
+          username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
+          envs: DOCKERHUB_USERNAME,IMAGE_TAG
+
           script: |
-            sudo docker pull ${{ secrets.DOCKERHUB_USERNAME }}/nodejs-docker-project:latest
 
-            sudo docker stop nodejs-app || true
+            echo "Starting deployment..."
 
-            sudo docker rm nodejs-app || true
+            sudo docker pull $DOCKERHUB_USERNAME/node1:$IMAGE_TAG
+
+            sudo docker stop node1 || true
+
+            sudo docker rm node1 || true
 
             sudo docker run -d \
-              --name nodejs-app \
+              --name node1 \
               --restart always \
               -p 80:3000 \
-              ${{ secrets.DOCKERHUB_USERNAME }}/nodejs-docker-project:latest
+              $DOCKERHUB_USERNAME/node1:$IMAGE_TAG
+
+            sleep 5
+
+            curl --fail http://localhost/health
 
             sudo docker ps
+
+            echo "Deployment successful!"
