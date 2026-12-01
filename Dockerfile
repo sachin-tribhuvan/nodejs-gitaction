@@ -5,9 +5,9 @@ WORKDIR /app
 
 COPY package*.json ./
 
-RUN npm install --omit=dev
+RUN npm ci --omit=dev
 
-COPY . .
+COPY app.js server.js ./
 
 EXPOSE 3000
 

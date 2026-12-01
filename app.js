@@ -6,7 +6,7 @@ const app = express();
 app.get('/', (req, res) => {
     res.send(`
         <h1>Welcome to Node.js Project!</h1>
-        <h2>GitHub Actions + DockerHub + AWS EC2..,,. </h2>
+        <h2>GitHub Actions + DockerHub + AWS EC2</h2>
         <h3>Website Successfully Deployed!</h3>
     `);
 });
