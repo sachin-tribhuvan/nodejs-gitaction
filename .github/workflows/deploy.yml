@@ -1,3 +1,4 @@
+
 name: Enterprise Node.js Docker EC2 CI/CD
 
 on:
@@ -13,9 +14,7 @@ permissions:
 jobs:
 
   build-and-push:
-
     name: Testing, Build and Push
-
     runs-on: ubuntu-latest
 
     outputs:
@@ -47,52 +46,82 @@ jobs:
           context: .
           push: true
           no-cache: true
-
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/node1:${{ steps.version.outputs.image_tag }}
             ${{ secrets.DOCKERHUB_USERNAME }}/node1:${{ github.sha }}
             ${{ secrets.DOCKERHUB_USERNAME }}/node1:latest
 
 
-  
   deploy:
     name: Deploy on AWS EC2
     needs: build-and-push
     runs-on: ubuntu-latest
 
     steps:
+
       - name: Validate EC2 SSH Key
         env:
           EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
         run: |
           set -e
+          test -n "$EC2_SSH_KEY"
           printf '%s' "$EC2_SSH_KEY" > /tmp/ec2_key
           chmod 600 /tmp/ec2_key
           ssh-keygen -y -f /tmp/ec2_key > /dev/null
           echo "EC2 SSH private key is valid"
           rm -f /tmp/ec2_key
 
+      - name: Test SSH Connection
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USERNAME }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          printf '%s' "$SSH_KEY" > ~/.ssh/ec2_key
+          chmod 600 ~/.ssh/ec2_key
+
+          ssh -i ~/.ssh/ec2_key \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=no \
+            -o BatchMode=yes \
+            "$EC2_USER@$EC2_HOST" "whoami"
+
+          rm -f ~/.ssh/ec2_key
+
       - name: Deploy Docker Container
         uses: appleboy/ssh-action@v1.2.0
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           IMAGE_TAG: ${{ github.sha }}
+
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
           envs: DOCKERHUB_USERNAME,IMAGE_TAG
+
           script: |
+            set -e
+
             echo "Starting deployment..."
+
             sudo docker pull $DOCKERHUB_USERNAME/node1:$IMAGE_TAG
+
             sudo docker stop node1 || true
             sudo docker rm node1 || true
+
             sudo docker run -d \
               --name node1 \
               --restart always \
               -p 80:3000 \
               $DOCKERHUB_USERNAME/node1:$IMAGE_TAG
+
             sleep 5
+
             curl --fail http://localhost/health
+
             sudo docker ps
+
             echo "Deployment successful!"
