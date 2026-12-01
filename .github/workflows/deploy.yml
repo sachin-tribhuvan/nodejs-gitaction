@@ -12,8 +12,39 @@ permissions:
 
 jobs:
 
+  # ==================================
+  # STAGE 1 - TESTING
+  # ==================================
+  test:
+    name: Testing Stage
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run Unit Tests
+        run: npm test
+
+
+  # ==================================
+  # STAGE 2 - BUILD AND PUSH
+  # ==================================
   build-and-push:
-    name: Testing, Build and Push
+    name: Build and Push Docker Image
+    needs: test
     runs-on: ubuntu-latest
 
     outputs:
@@ -50,6 +81,9 @@ jobs:
             ${{ secrets.DOCKERHUB_USERNAME }}/node1:latest
 
 
+  # ==================================
+  # STAGE 3 - DEPLOY TO AWS EC2
+  # ==================================
   deploy:
     name: Deploy on AWS EC2
     needs: build-and-push

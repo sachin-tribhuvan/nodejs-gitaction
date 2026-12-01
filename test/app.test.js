@@ -1,31 +1,25 @@
-const { describe, it } = require('node:test');
-const assert = require('node:assert/strict');
+
 const request = require('supertest');
+const app = require('../app');
 
-const app = require('../index');
+describe('Node.js Application Tests', () => {
 
-describe('Codingwale Node.js Application', () => {
-
-    it('GET / should return Hello Codingwale', async () => {
-
+    test('GET / should return status 200', async () => {
         const response = await request(app).get('/');
 
-        assert.equal(response.statusCode, 200);
-
-        assert.match(response.text, /Hello Codingwale/);
-
+        expect(response.statusCode).toBe(200);
     });
 
-    it('GET /health should return application health', async () => {
+    test('Homepage should display welcome message', async () => {
+        const response = await request(app).get('/');
 
-        const response = await request(app).get('/health');
+        expect(response.text).toContain('Welcome to Node.js Project!');
+    });
 
-        assert.equal(response.statusCode, 200);
+    test('Homepage should display deployment message', async () => {
+        const response = await request(app).get('/');
 
-        assert.equal(response.body.status, 'success');
-
-        assert.equal(response.body.message, 'Application is healthy');
-
+        expect(response.text).toContain('Website Successfully Deployed!');
     });
 
 });
