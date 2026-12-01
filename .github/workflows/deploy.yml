@@ -138,8 +138,7 @@ jobs:
 
             sleep 5
 
-            curl --fail http://localhost/health
-
+            curl --fail http://localhost/
             sudo docker ps
 
             echo "Deployment successful!"
